@@ -1,0 +1,47 @@
+Harmonic table (mean [Nm], max [Nm], mean of T_k/T0 [%]):
+  T0: 9.6114 28.4057 100.000%  max 100.00%
+  T1: 0.0005 0.0027 0.007%  max 0.04%
+  T2: 0.0017 0.0105 0.023%  max 0.13%
+  T3: 0.0009 0.0036 0.013%  max 0.13%
+  T4: 0.0017 0.0068 0.023%  max 0.15%
+  T5: 0.0006 0.0028 0.009%  max 0.08%
+  T6: 0.6739 3.0089 8.022%  max 36.03%
+  T7: 0.0005 0.0024 0.007%  max 0.04%
+  T8: 0.0015 0.0071 0.020%  max 0.09%
+  T9: 0.0007 0.0037 0.009%  max 0.04%
+  ripple p-p/T0: median 12.1%  range 1.8-70.8%
+  -> harmonics_v3.pdf
+Analytical vs FEA T0: MAPE 5.98%  bias -4.02%  max 40.0%  N=622
+  Spearman(err, phase current) = +0.09
+  -> analytical_vs_fea_v3.pdf
+Cogging share of T6: median |T6cog|/|T6| 0.87, Pearson(c6, T6) 0.948
+Analytical cogging vs FEA c6: Pearson 0.535, Spearman 0.274, median ratio 0.42
+  -> cogging_t6_v3.pdf
+Learning curves (mean, std):
+             n_train        T0_mape         T6_r2        ripple_mae_pts         ripple_mae_full_pts        
+                mean    std    mean    std   mean    std           mean     std                mean     std
+variant size                                                                                               
+NN      100    100.0  0.000  18.041  3.677  0.791  0.126         38.829  52.647              38.850  52.664
+        200    200.0  0.000  11.952  2.908  0.889  0.033          5.793   2.909               5.803   2.859
+        300    300.0  0.000   8.878  2.136  0.936  0.025          3.486   0.863               3.609   0.875
+        50      50.0  0.000  27.041  6.664  0.614  0.138         17.461   9.839              17.278   9.808
+        all    497.6  0.507   5.075  1.054  0.970  0.009          2.115   0.379               2.354   0.301
+PANN-in 100    100.0  0.000  15.075  2.787  0.799  0.079          9.441   7.951               9.414   7.958
+        200    200.0  0.000   9.952  1.477  0.899  0.048          4.692   1.900               4.750   1.978
+        300    300.0  0.000   8.882  2.020  0.943  0.020          3.698   2.769               3.867   2.737
+        50      50.0  0.000  17.986  4.221  0.540  0.124         18.706  15.566              18.564  15.551
+        all    497.6  0.507   4.431  0.929  0.974  0.008          1.887   0.270               2.115   0.295
+res-Tan 100    100.0  0.000   1.326  0.190  0.706  0.190          4.029   0.552               3.986   0.475
+        200    200.0  0.000   0.947  0.168  0.880  0.032          2.818   0.233               2.886   0.182
+        300    300.0  0.000   0.695  0.139  0.929  0.036          1.974   0.330               2.174   0.286
+        50      50.0  0.000   1.910  0.267  0.359  0.278          6.472   1.255               6.286   1.154
+        all    497.6  0.507   0.474  0.089  0.972  0.011          1.280   0.160               1.610   0.140
+  -> learning_curves_v3.pdf
+OOF res-Tan (rep 0): h0_amp R2 = 0.9996
+OOF res-Tan (rep 0): h6_amp R2 = 0.9799
+OOF res-Tan (rep 0): ripple_pp R2 = 0.9663  MAE 1.54 p.p.
+  -> pred_vs_fea_v3.pdf
+  -> waveforms_v3.pdf
+Pareto 3D figure: 56 Pareto designs, 2648 dominated designs in the box ripple <= 20.0%, T_spec (3.9, 4.5), eta (93.0, 93.9)%
+  -> pareto_v3.pdf
+  -> validation_waveforms_v3.pdf

@@ -1,0 +1,50 @@
+
+=== R_o=60mm: 8795 feasible designs, Pareto set 56 ===
+Pareto ranges: Tspec 3.92-4.45 Nm/kg, eta 93.13-93.82%, ripple 0.8-12.4%
+   alpha_p: Pareto 0.626-0.819  (median 0.690)
+   kso: Pareto 0.340-0.400  (median 0.385)
+   b: Pareto 0.658-0.799  (median 0.720)
+   x: Pareto 0.401-0.599  (median 0.464)
+   outer_radius: Pareto 0.060-0.060  (median 0.060)
+selection      R_o=60mm: 2-obj analytical  R_o=60mm: 3-obj  R_o=60mm: min ripple
+outer_radius                       0.0600           0.0600                0.0600
+b                                  0.7545           0.6973                0.6789
+x                                  0.4906           0.4783                0.5806
+alpha_p                            0.6208           0.6888                0.6798
+kso                                0.3832           0.3900                0.3811
+torque                             5.2120           5.2986                6.1554
+T0_s                               5.2003           5.5957                6.4223
+Tspec_an                           4.1676           4.1692                4.1718
+Tspec_s                            4.1583           4.4029                4.3526
+eta_an                             0.9346           0.9313                0.9286
+eta_s                              0.9345           0.9347                0.9313
+T6_s                               0.4596           0.0975                0.0252
+ripple_s                           0.1766           0.0348                0.0078
+mass                               1.2506           1.2709                1.4755
+phase_current                    307.3662         332.1713              394.7148
+pc                                 3.6273           2.1326                2.0141
+
+=== free R_o: 35056 feasible designs, Pareto set 32 ===
+Pareto ranges: Tspec 3.36-6.67 Nm/kg, eta 91.68-95.45%, ripple 0.0-28.7%
+   alpha_p: Pareto 0.622-0.731  (median 0.649)
+   kso: Pareto 0.190-0.382  (median 0.326)
+   b: Pareto 0.681-0.796  (median 0.771)
+   x: Pareto 0.354-0.673  (median 0.460)
+   outer_radius: Pareto 0.046-0.100  (median 0.098)
+selection      free R_o: 2-obj analytical  free R_o: 3-obj  free R_o: min ripple
+outer_radius                       0.0996           0.0984                0.0456
+b                                  0.7922           0.7697                0.6995
+x                                  0.4679           0.3927                0.6423
+alpha_p                            0.6231           0.6413                0.6996
+kso                                0.3250           0.3335                0.3805
+torque                            24.3718          19.2365                2.8790
+T0_s                              25.2272          20.6006                2.8476
+Tspec_an                           6.4210           6.0450                3.3960
+Tspec_s                            6.6463           6.4736                3.3590
+eta_an                             0.9514           0.9492                0.9176
+eta_s                              0.9530           0.9524                0.9168
+T6_s                               0.4109           0.1310                0.0000
+ripple_s                           0.0325           0.0127                0.0000
+mass                               3.7957           3.1822                0.8477
+phase_current                    813.9521         665.3092              239.7261
+pc                                 4.3332           3.4722                2.1483

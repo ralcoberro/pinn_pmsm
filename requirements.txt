@@ -1,0 +1,12 @@
+# Python 3.10
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+scikit-learn==1.7.2
+torch==2.12.0
+matplotlib==3.10.9
+pyfemm==0.1.3        # needs FEMM 4.2 installed (FEA scripts only)
+dolomites @ git+ssh://git@github.com/ralcoberro/dolomites_forked.git@b8d9ea59362f8eeedba96e26b4bc1ecd89d9d1eb
+
+# arfemm (parametric machine model) is not a package: the scripts add
+# /home/adari/arfemm/lib/python to sys.path.

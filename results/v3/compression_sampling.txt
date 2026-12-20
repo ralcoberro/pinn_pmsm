@@ -1,0 +1,13 @@
+Iron flux ratio limits: no saturation <= 1.05 B_hmax, balanced >= 0.80 B_hmax (back iron, teeth, yoke)
+
+Checker on the 622 dataset designs (built with the (l, b) rules):
+(l,b) dataset designs              n=   622  geometry 100.0%  +PC 100.0%  +no saturation 100.0%  +balanced 100.00%
+   flux ratios: r_bi 1.000-1.000, r_t 1.000-1.000, r_sy 1.000-1.000, r_hh 1.000-1.000
+
+(l, b) parametrization, LHS of 1160 designs (regen_fea_v3): 622 valid (53.6%): 50 geometrically infeasible (4.3%), 488 with PC < 1.5 (42.1%); all valid designs are balanced by construction
+
+Raw spaces, LHS in the bounding box of the 622 designs (9 variables):
+absolute dimensions                n= 20000  geometry  71.4%  +PC  71.4%  +no saturation   9.6%  +balanced  0.71%
+normalized dimensions              n= 20000  geometry  91.0%  +PC  91.0%  +no saturation  10.9%  +balanced  4.67%
+
+With normalized dimensions, 21 raw samples are needed per balanced design (vs 1.9 per valid design in the (l, b) space).

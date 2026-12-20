@@ -1,132 +1,156 @@
-# Modelo Sustituto de Torque basado en PANN para Motores PMSM
+# Modelo sustituto asistido por la física para el diseño paramétrico de PMSM de rotor externo
 
 ## Descripción general
 
-Este proyecto implementa un modelo sustituto (*surrogate model*) de torque para motores sincrónicos de imanes permanentes (PMSM) de imanes superficiales, mucleo ferromagnético y rotor externo, combinando simulaciones por elementos finitos (FEA) con redes neuronales asistidas por la física (PANN — *Physics-Assisted Neural Network*). El objetivo es reemplazar las costosas evaluaciones FEA durante procesos de optimización multi-objetivo del diseño del motor, manteniendo una precisión aceptable con una cantidad reducida de datos de entrenamiento.
+Este repositorio contiene el código, los datos y los resultados del modelo sustituto (*surrogate model*) de torque para motores sincrónicos de imanes permanentes superficiales (SM-PMSM) con núcleo ferromagnético y rotor externo. El modelo reemplaza las evaluaciones por elementos finitos (FEA) durante el diseño multiobjetivo del motor (torque específico, eficiencia y ripple de torque) y se entrena con pocas simulaciones FEA.
 
-### Modelo de diseño paramétrico y compresión de la información
+El trabajo tiene dos etapas:
 
-El diseño de los motores PMSM se realiza sobre un plano de diseño paramétrico *(l, b)* propuesto en [1]. El parámetro *b = Bg₁ / Bh_max* relaciona la densidad de flujo magnético fundamental en el entrehierro con la máxima densidad de flujo permitida en el material ferromagnético, gobernando proporciones geométricas clave como el ancho de diente, el espesor del imán y el espesor del material ferromangnétco del rotor *(backiron)*. El parámetro *l = (Ro − Ri) / Ro* indica la proporción de la región electromagnéticamente activa respecto al radio exterior total, definiendo si la máquina tiene geometría anular (*l* ≤ 0.5) o tipo disco (*l* > 0.5). 
-Esta parametrización comprime la información del espacio de diseño, que originalmente involucra una gran cantidad de variables geométricas y electromagnéticas interdependientes, en tan solo dos parámetros adimensionales, lo que permite explorar de manera eficiente y sistemática todo el espacio de diseño factible, identificar frentes de Pareto óptimos entre torque específico y eficiencia, y generar familias completas de diseños a partir de un modelo analítico compacto. Esta compresión es fundamental para la viabilidad del enfoque de aprendizaje automático, ya que reduce drásticamente la dimensionalidad de las entradas de la red neuronal y, por ende, la cantidad de simulaciones FEA necesarias para el entrenamiento.
-NOTA: En el notebook se utiliza la letra *x* en lugar de *l*, pero su significado es el mismo.
+- **Paper de journal** (*Engineering with Computers*, en preparación): dataset `dataset_v3` y pipeline de scripts `*_v3.py`. Es la versión actual y se describe primero.
+- **Etapa ICECET 2026** [1]: notebooks originales y dataset v1. Se describe al final, en [Etapa ICECET](#etapa-icecet-notebooks-v1).
 
-### Uso de la transformada de Fourier para reducir la dimensionalidad de la salida
+### Modelo paramétrico y compresión del espacio de diseño
 
-Un aspecto clave del enfoque adoptado es que la red neuronal no aprende directamente la forma de onda temporal completa del torque (que requeriría decenas o cientos de puntos por ciclo eléctrico), sino su **descomposición en armónicos de Fourier**. Esto permite representar la señal completa de torque, incluyendo el valor medio (DC) y el ripple, con un número muy reducido de salidas (amplitud y fase de unos pocos armónicos seleccionados), reduciendo significativamente la cantidad de neuronas necesarias en la capa de salida de la red y simplificando el problema de aprendizaje. Este enfoque está inspirado en el trabajo de Sakamoto et al. [2], donde se propone utilizar la representación en el dominio de Fourier tanto para las entradas como para las salidas de la red neuronal, mejorando la eficiencia del entrenamiento y la precisión de la predicción del torque y su rizado.
+El diseño se realiza sobre el plano paramétrico *(l, b)* propuesto en [1]:
 
-### Asistencia física para el 6to armónico: cogging torque analítico
+- *b = B_g1 / B_hmax* relaciona la componente fundamental de la densidad de flujo en el entrehierro con la máxima admitida en el hierro, y fija las proporciones del espesor del imán, el ancho de diente, el yugo y el *backiron* con reglas de dimensionamiento por flujo.
+- *l = (R_o − R_i) / R_o* es la proporción radial de la región activa respecto del radio exterior.
 
-Entre los armónicos seleccionados (`SELECTED_HARMONICS = [0, 2, 6]`), el **6to armónico** resulta de particular interés y dificultad. Para la combinación de 18 ranuras y 24 polos (12 pares de polos) utilizada en este trabajo, el número de períodos de cogging por revolución mecánica es N_c = LCM(18, 24) = 72. Como cada revolución eléctrica corresponde a 1/12 de la revolución mecánica, se producen 72/12 = 6 períodos de cogging por ciclo eléctrico. Es decir, el **cogging torque se manifiesta precisamente como el 6to armónico** de la forma de onda de torque en el dominio eléctrico.
+Junto con el radio exterior *R_o*, el paso del imán *α_p* y la apertura de ranura *k_so*, estas cinco variables generan una geometría completa y bien dimensionada. Muestrear este espacio comprimido, en lugar de las dimensiones geométricas sueltas, evita diseños inviables o saturados y reduce las simulaciones FEA necesarias (estudio de compresión, `compression_study_v3.py` y `raw_space_v3.py`). En el código, *l* se llama `x`.
 
-El cogging torque es un fenómeno altamente no lineal y muy sensible a variaciones geométricas, lo que lo hace difícil de predecir tanto para modelos analíticos como para redes neuronales puramente basadas en datos. Para asistir a la red en esta tarea, se implementa el enfoque PANN [2]: se calcula analíticamente la amplitud pico del cogging torque mediante el **método analítico de Zhu y Howe** [3], que estima el cogging torque a partir de la distribución de densidad de flujo magnético (expansión en armónicos espaciales) y la función de permeancia del entrehierro (que incorpora el efecto de las aperturas de ranura mediante el coeficiente de Carter). Este valor obtenido analíticamente (`cogging_zhu`) se agrega como una **6ta entrada** a la red neuronal, proporcionando información física directa sobre el fenómeno que gobierna el 6to armónico. De esta forma, la red no necesita aprender el cogging torque desde cero, sino que aprende a *corregir* la estimación analítica, lo que permite alcanzar mayor precisión con menos datos de entrenamiento.
+### Modelo sustituto
 
-## Notebooks
+- **Salidas:** armónicos de Fourier de la forma de onda de torque con carga: el valor medio *T₀* y los armónicos de orden 6 y 12. Para la combinación de 18 ranuras y 24 polos, el cogging tiene 6 períodos por ciclo eléctrico (*N_L* = MCM(18, 24) = 72), por eso aparece en *T₆* y *T₁₂*. *T₁₂* es necesario porque la optimización lleva *T₆* a cero y entonces domina *T₁₂*.
+- **Asistencia física:** el modelo analítico aporta el torque *T_an* y una estimación del cogging (método de la energía con permeancia por mapeo conforme), que se usan como entradas adicionales y como referencia de las salidas (se predicen los factores *T_k / T_an*).
+- **Regresores:** red neuronal (MLP) y proceso gaussiano (GP). El estudio factorial compara ambos con y sin asistencia física; el surrogate final es el GP con la física en las entradas y en las salidas (`GP-res-in-h12`).
 
-### 1. `generate_pinn_dataset.ipynb` — Generación del dataset
+## Estructura del repositorio
 
-Este notebook genera el dataset de diseños de motores y sus correspondientes formas de onda de torque evaluadas por FEA. El proceso se divide en dos partes:
-
-**Parte 1 — Generación de diseños:**
-- Muestrea el espacio de diseño paramétrico *(b, l, outer_radius)* mediante *Latin Hypercube Sampling* (LHS).
-- Para cada muestra, construye el motor PMSM utilizando el modelo analítico (clase `PMSM` de `arfemm`).
-- Genera el archivo de modelo `.fem` para cada diseño válido en la herramienta FEMM.
-- Calcula indicadores de desempeño (torque, eficiencia, masa, etc.) a partir del modelo analítico.
-- Guarda los resultados en `dataset/designs.csv` y los archivos FEM en `dataset/designs/`.
-
-**Parte 2 — Barrido de torque por FEA:**
-- Para cada modelo FEM válido, busca el ángulo de conmutación óptimo (máximo torque para id=0).
-- Realiza un barrido de 360° eléctricos, calculando el torque electromagnético en cada posición angular mediante FEMM.
-- Calcula la FFT de la forma de onda de torque y almacena los primeros 10 armónicos (amplitud y fase).
-- Guarda los resultados en `dataset/torque_results.csv` y las formas de onda individuales en `dataset/torque_waveforms/`.
-
-**Estructura de salida:**
 ```
-dataset/
-    designs.csv              # Parámetros de diseño y resultados analíticos
-    torque_results.csv       # Armónicos de torque (de FEA)
-    designs/
-        model0001.fem        # Archivos de modelo FEMM
-        model0002.fem
-        ...
-    torque_waveforms/
-        model0001.csv        # Forma de onda de torque completa
-        ...
+regen_fea_v3.py, regen_fea.py      generación del dataset v3 (diseños y FEA)
+fft_harmonics_v3.py                armónicos de las formas de onda FEA
+analytical_v3.py, femm_utils.py    modelo analítico: torque, estimación de cogging
+surrogate.py                       código común de los surrogates (NN)
+paper_experiments_v3.py            curvas de aprendizaje de las variantes NN
+gp_baseline_v3.py                  variantes GP del estudio factorial
+pareto5d.py                        candidatos Sobol y Pareto con el ensemble NN
+pareto_gp_v3.py                    Pareto con el GP final y validación FEA
+test_new_model.py                  FEA completo de un diseño
+magnet_loss_fea.py                 pérdidas en los imanes por FEA
+fig_selected_design.py             mapa de |B| y mapa de eficiencia del diseño elegido
+compression_study_v3.py            estudio de compresión: muestreo sin FEA
+raw_space_v3.py                    estudio de compresión: espacio geométrico sin comprimir
+paper_figures_v3.py                figuras y números del paper (versión GP)
+paper_figures_v3_nn.py             figuras de la versión solo NN
+run_v3_supervised.sh               FEA del dataset con reinicio automático
+dataset_v3/                        dataset del paper (622 diseños)
+dataset_v2/new_model_test/         validaciones FEA de los diseños seleccionados
+results/v3/                        resultados de los experimentos
+model/                             surrogates entrenados
+legacy/                            scripts de exploración de etapas anteriores
+*.ipynb, run_sweep.py              etapa ICECET (notebooks v1)
 ```
 
-### 2. `pinn_torque_femm_pytorch.ipynb` — Entrenamiento del modelo sustituto
+Algunos scripts de la etapa v2 (`pareto_surrogate.py`, `paper_experiments.py`, `paper_figures.py`, `selected_design.py`) siguen en la raíz porque el pipeline v3 los importa.
 
-Este notebook entrena una red neuronal MLP (*Multi-Layer Perceptron*) en PyTorch que actúa como modelo sustituto del torque.
+## Requisitos
 
-**Pipeline:**
-1. **Carga de datos:** une `designs.csv` con `torque_results.csv` por `sample_id`.
-2. **Entradas (5 o 6):** parámetros de diseño `b`, `x`, `outer_radius`, `phase_current`, `torque` (analítico). Opcionalmente se agrega `cogging_zhu` (torque de cogging calculado por método analítico de Zhu-Howe) como 6ª entrada, lo que implementa el enfoque PANN: el modelo analítico provee una estimación inicial que la red aprende a *corregir*.
-3. **Salidas:** amplitud y fase de los armónicos seleccionados de Fourier (configurable mediante `SELECTED_HARMONICS`, por defecto `[0, 2, 6]`).
-4. **Normalización:** inputs y outputs escalados a `[-1, 1]` mediante min-max.
-5. **Arquitectura:** MLP configurable (por defecto, 3-6 capas ocultas de 32-128 neuronas con activación Tanh).
-6. **Entrenamiento:** pérdida MSE, optimizador Adam, scheduler (ReduceLROnPlateau o CosineAnnealingWarmRestarts), early stopping opcional.
-7. **Evaluación:** métricas R² por armónico, comparación de formas de onda reconstruidas (predicha vs. FEA).
-8. **Guardado:** checkpoint `.pt` con pesos del modelo, normalizadores y metadata.
+1. **Python 3.10** con las dependencias de `requirements.txt`:
+   ```bash
+   python -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+   Incluye `dolomites` (módulo `koil`, esquema de bobinado por estrella de ranuras) desde el fork en GitHub.
+2. **`arfemm`**: biblioteca en MATLAB y Python de Rodrigo Alcoberro para el análisis y diseño de PMSM. No es un paquete: los scripts agregan `/home/adari/arfemm/lib/python` y `lib/examples` al `sys.path`. Las clases que usa el pipeline son `PMSM`, `PMSMTangential` y `PMSMSegmented`, más `magnet_losses.py` y `femm_ans.py`. Si `arfemm` está en otra ubicación, hay que cambiar esa ruta en los scripts.
+3. **FEMM 4.2** ([www.femm.info](http://www.femm.info)), solo para los pasos con FEA. En Linux corre con Wine; cada worker usa su propia copia de FEMM.
 
-## Ejecución
+Los scripts se corren desde la raíz del repositorio.
 
-### Requisitos previos
+## Pipeline del paper
 
-1. **Python 3.10+** con las dependencias listadas abajo.
-2. **FEMM 4.2** — herramienta de análisis por elementos finitos para electromagnetismo. Instalar desde [www.femm.info](http://www.femm.info). Necesario únicamente para el notebook de generación de dataset.
-3. **KOIL** — software para el cálculo del esquema de bobinado del motor. Necesario para la construcción de los modelos FEM, únicamente para el notebook de generación de dataset.
-4. **Biblioteca `arfemm`** — el módulo Python `pmsm.py` y `femm_utils.py` ubicados en `arfemm/lib/python/`. El path al módulo debe configurarse correctamente (por defecto apunta a `c:\Proyectos\arfemm\lib\python`). `arfemm` es una biblioteca en Matlab y Python, realizada por Rodrigo Alcoberro, para el análisis y diseño de PMSM.
+Los datos y resultados de cada paso ya están en el repositorio, así que se puede empezar desde cualquier paso. Los que tienen FEA tardan horas.
 
-### Paso 1: Generar el dataset
+### 1. Dataset (`dataset_v3`)
 
 ```bash
-jupyter notebook generate_pinn_dataset.ipynb
+python regen_fea_v3.py designs --n 1160 --seed 2027   # LHS de las 5 variables y modelo analítico
+bash run_v3_supervised.sh                             # FEA de cada diseño (regen_fea_v3.py fea, 12 workers)
+python fft_harmonics_v3.py                            # armónicos hasta el orden 18
 ```
 
-Ejecutar todas las celdas en orden. Esto:
-- Genera las muestras LHS del espacio de diseño.
-- Construye cada motor en FEMM (requiere que FEMM esté instalado y accesible).
-- Ejecuta los barridos de torque por FEA.
-- Produce los archivos CSV con los resultados.
+El primer bloque de `results/v3/run_pipeline.sh` recalcula la estimación analítica del cogging (`dataset_v3/analytical_cogging.csv`).
 
-> **Nota:** Este paso requiere un entorno con FEMM instalado y puede llevar varias horas, dependiendo del número de muestras (`N_SAMPLES`).
+Archivos del dataset:
 
-### Paso 2: Entrenar el modelo sustituto
+| Archivo | Contenido |
+| :--- | :--- |
+| `designs.csv` | variables de diseño y resultados del modelo analítico |
+| `torque_results.csv` | resultados FEA: torque medio, armónicos con carga (`h`) y en vacío (`c`) hasta el orden 9, ripple, cogging y flujo concatenado por fase |
+| `harmonics_fft.csv` | armónicos hasta el orden 18 |
+| `analytical_cogging.csv` | estimación analítica del cogging |
+| `waveforms/modelNNNN.csv` | formas de onda de torque (36 posiciones por período) |
+
+Los modelos y soluciones de FEMM (`designs/*.fem`, `*.ans`, 1.3 GB) no están en git; se regeneran con `regen_fea_v3.py`.
+
+### 2. Estudio factorial de surrogates
 
 ```bash
-jupyter notebook pinn_torque_femm_pytorch.ipynb
+python paper_experiments_v3.py lc 12      # variantes NN: curvas de aprendizaje (validación cruzada)
+python gp_baseline_v3.py 6                # variantes GP con el mismo protocolo
 ```
 
-Ejecutar todas las celdas en orden. El notebook:
-- Carga el dataset generado en el paso anterior.
-- Entrena la red neuronal (se recomienda GPU para mayor velocidad).
-- Evalúa el modelo y muestra métricas/gráficos comparativos.
-- Guarda el checkpoint del modelo entrenado en `model/`.
+Resultados en `results/v3/`: `learning_curves.csv`, `gp_baseline.csv` y las predicciones fuera de muestra (`oof_predictions.csv`, `gp_oof_predictions.csv`).
 
-> **Nota:** Si el dataset ya fue generado previamente, este notebook puede ejecutarse de forma independiente. Si ya existe un modelo entrenado, se puede cargar directamente omitiendo las celdas de entrenamiento.
+### 3. Diseño multiobjetivo y validación FEA
 
-## Dependencias adicionales
-
-| Paquete           | Uso                                                    |
-| :---------------- | :----------------------------------------------------- |
-| `torch`           | Framework de aprendizaje profundo (entrenamiento MLP)  |
-| `numpy`           | Operaciones numéricas y FFT                            |
-| `pandas`          | Manipulación de datos tabulares (CSV)                  |
-| `matplotlib`      | Visualización de resultados                            |
-| `scikit-learn`    | Split train/test, métricas (R²)                        |
-| `tqdm`            | Barras de progreso durante entrenamiento               |
-| `scipy`           | Latin Hypercube Sampling (`scipy.stats.qmc`)           |
-| `femm`            | Interfaz Python para FEMM (solo generación de dataset) |
-
-Instalación de las dependencias Python:
 ```bash
-pip install torch numpy pandas matplotlib scikit-learn tqdm scipy
+python pareto5d.py 16                     # candidatos Sobol y Pareto con el ensemble NN
+python pareto_gp_v3.py                    # GP final, Pareto y selección -> results/v3/gp/
+bash results/v3/gp/run_fea.sh             # FEA de los diseños elegidos, pérdidas en imanes, figuras
 ```
 
-El paquete `femm` se instala automáticamente con la instalación de FEMM 4.2 en Windows o el Linux (a traves de Wine).
+`run_fea.sh` lo escribe `pareto_gp_v3.py` y corre, en orden:
+
+- `test_new_model.py`: FEA de cada diseño elegido, en `dataset_v2/new_model_test/<tag>/`;
+- `magnet_loss_fea.py`: pérdidas en los imanes;
+- `fig_selected_design.py`: mapa de |B| y mapa de eficiencia, con `--load-curve` para agregar la curva de carga cuadrática;
+- `pareto_gp_v3.py validate`: tabla de validación surrogate vs FEA.
+
+### 4. Estudio de compresión del espacio de diseño
+
+```bash
+python compression_study_v3.py 20000      # fracción de diseños viables al muestrear sin comprimir
+python raw_space_v3.py designs            # espacio geométrico sin comprimir: diseños,
+python raw_space_v3.py fea --workers 12   #   FEA
+python raw_space_v3.py study 14           #   y curvas de aprendizaje
+```
+
+El dataset del espacio sin comprimir (`dataset_raw/`) no está en el repositorio; la curva resultante sí (`results/v3/raw_space_curves.csv`).
+
+### 5. Figuras del paper
+
+```bash
+python paper_figures_v3.py                # figuras -> congresos/Journal/figs, números -> results/v3/paper_numbers_v3.txt
+```
+
+`paper_figures_v3_nn.py` genera las figuras de la versión anterior del paper, solo con redes neuronales.
+
+## Etapa ICECET (notebooks v1)
+
+Primera versión del surrogate, presentada junto con [1]: tres variables de diseño *(b, l, R_o)*, salidas *T₀*, *T₂* y *T₆* (amplitud y fase) y una MLP en PyTorch con el enfoque PANN de Sakamoto et al. [2], que agrega el cogging analítico de Zhu y Howe [3] como entrada. El *T₂* de esa etapa resultó ser un artefacto del bobinado del modelo FEMM, corregido en el modelo `PMSMSegmented` (ver `TODO.md`).
+
+- **`generate_pinn_dataset.ipynb`:** muestrea *(b, l, R_o)* por LHS, construye cada motor con la clase `PMSM` de `arfemm`, genera los modelos `.fem` y hace el barrido de torque por FEA. Escribe `dataset/designs.csv`, `dataset/torque_results.csv` y `dataset/torque_waveforms/`.
+- **`run_sweep.py`:** barrido de torque por FEA del dataset v1 fuera del notebook. Busca el ángulo de conmutación con la fase de la fundamental del torque estático, que no se ve afectada por el cogging.
+- **`pinn_torque_femm_pytorch.ipynb`:** entrena la MLP (entradas *b*, *x*, *R_o*, corriente de fase, torque analítico y, opcionalmente, `cogging_zhu`) y guarda el checkpoint en `model/surrogate_model_phase.pt`.
+- **`torque_femm_pytorch.ipynb`:** versión puramente basada en datos del mismo surrogate (sin asistencia física).
+- **`analyze_pinn_dataset.ipynb`:** análisis del dataset v1.
+- **`test_cogging.py`:** tests de las funciones de cogging analítico de `femm_utils.py`.
+
+El dataset v1 está comprimido en `dataset.zip`; la carpeta `dataset/` no está en git.
 
 ## Referencias
 
-[1] R. Alcoberro, S. Gonzalez, and S. Verne, "Pareto-Optimal Parametric Design Method for PMSM Applied to eVTOL UAV," in *Proc. VI International Conference on Electrical, Computer and Energy Technologies (ICECET 2026)*, Rome, Italy, Jul. 2026 (pre-print, no publicado aún. CONFIDENCIAL).
+[1] R. Alcoberro, S. Gonzalez, and S. Verne, "Pareto-Optimal Parametric Design Method for PMSM Applied to eVTOL UAV," in *Proc. VI International Conference on Electrical, Computer and Energy Technologies (ICECET 2026)*, Rome, Italy, Jul. 2026.
 
 [2] Y. Sakamoto, Y. Xu, B. Wang, T. Yamamoto and Y. Nishimura, "Multi-Objective Motor Design Optimization with Physics-Assisted Neural Network Model," in *2023 IEEE International Electric Machines & Drives Conference (IEMDC)*, San Francisco, CA, USA, 2023. DOI: [10.1109/IEMDC55163.2023.10238886](https://ieeexplore.ieee.org/document/10238886)
 

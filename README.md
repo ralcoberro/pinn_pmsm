@@ -12,7 +12,7 @@ NOTA: En el notebook se utiliza la letra *x* en lugar de *l*, pero su significad
 
 ### Uso de la transformada de Fourier para reducir la dimensionalidad de la salida
 
-Un aspecto clave del enfoque adoptado es que la red neuronal no aprende directamente la forma de onda temporal completa del torque (que requeriría decenas o cientos de puntos por ciclo eléctrico), sino su **descomposición en armónicos de Fourier**. Esto permite representar la señal completa de torque, incluyendo el valor medio (DC) y el ripple, con un número muy reducido de salidas (amplitud y fase de unos pocos armónicos seleccionados), reduciendo significativamente la cantidad de neuronas necesarias en la capa de salida de la red y simplificando el problema de aprendizaje. Este enfoque está inspirado en el trabajo de Song et al. [2], donde se propone utilizar la representación en el dominio de Fourier tanto para las entradas como para las salidas de la red neuronal, mejorando la eficiencia del entrenamiento y la precisión de la predicción del torque y su rizado.
+Un aspecto clave del enfoque adoptado es que la red neuronal no aprende directamente la forma de onda temporal completa del torque (que requeriría decenas o cientos de puntos por ciclo eléctrico), sino su **descomposición en armónicos de Fourier**. Esto permite representar la señal completa de torque, incluyendo el valor medio (DC) y el ripple, con un número muy reducido de salidas (amplitud y fase de unos pocos armónicos seleccionados), reduciendo significativamente la cantidad de neuronas necesarias en la capa de salida de la red y simplificando el problema de aprendizaje. Este enfoque está inspirado en el trabajo de Sakamoto et al. [2], donde se propone utilizar la representación en el dominio de Fourier tanto para las entradas como para las salidas de la red neuronal, mejorando la eficiencia del entrenamiento y la precisión de la predicción del torque y su rizado.
 
 ### Asistencia física para el 6to armónico: cogging torque analítico
 
@@ -128,6 +128,6 @@ El paquete `femm` se instala automáticamente con la instalación de FEMM 4.2 en
 
 [1] R. Alcoberro, S. Gonzalez, and S. Verne, "Pareto-Optimal Parametric Design Method for PMSM Applied to eVTOL UAV," in *Proc. VI International Conference on Electrical, Computer and Energy Technologies (ICECET 2026)*, Rome, Italy, Jul. 2026 (pre-print, no publicado aún. CONFIDENCIAL).
 
-[2] J. Song, Y.-W. Chen and K. Hameyer, "Multi-Objective Motor Design Optimization with Physics-Assisted Neural Network Model," in *2023 IEEE International Electric Machines & Drives Conference (IEMDC)*, San Francisco, CA, USA, 2023. DOI: [10.1109/IEMDC55163.2023.10238886](https://ieeexplore.ieee.org/document/10238886)
+[2] Y. Sakamoto, Y. Xu, B. Wang, T. Yamamoto and Y. Nishimura, "Multi-Objective Motor Design Optimization with Physics-Assisted Neural Network Model," in *2023 IEEE International Electric Machines & Drives Conference (IEMDC)*, San Francisco, CA, USA, 2023. DOI: [10.1109/IEMDC55163.2023.10238886](https://ieeexplore.ieee.org/document/10238886)
 
 [3] Z. Q. Zhu and D. Howe, "Influence of design parameters on cogging torque in permanent magnet machines," *IEEE Transactions on Energy Conversion*, vol. 15, no. 4, pp. 407–412, Dec. 2000. DOI: [10.1109/60.900502](https://doi.org/10.1109/60.900502)

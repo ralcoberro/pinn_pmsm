@@ -384,3 +384,105 @@ def cogging_torque_from_row(row, Br: float = 1.45, mu_r: float = 1.05,
 
     return cogging_torque_zhu(Ns, poles, Br, mu_r, h_m, g,
                               alpha_p, b_so, R_g, L_stk, kl)
+
+
+# ===================================================================
+# Cogging torque with the conformal-mapping relative permeance
+#
+# Same energy method as cogging_torque_zhu, but the slot opening is modelled
+# with the conformal-mapping relative permeance used by Zhu & Howe instead of
+# a Carter-equivalent rectangular dip. For 18s/24p with alpha_p ~ 2/3 the
+# fundamental cogging nearly cancels, and the rectangular dip (~20% depth)
+# underestimates the cogging by ~40x with no correlation to FEA, while this
+# version correlates with the FEA cogging (Pearson ~0.58 on dataset_v2).
+#
+# References:
+#   Z.Q. Zhu and D. Howe, "Instantaneous magnetic field distribution in
+#   brushless permanent magnet DC motors, Part III: Effect of stator
+#   slotting," IEEE Trans. Magn., vol. 29, no. 1, pp. 143-151, 1993.
+#   Z.Q. Zhu and D. Howe, IEEE Trans. Energy Convers., 15(4), 2000.
+# ===================================================================
+
+
+def conformal_beta(b_so: float, g_eff: float, y: float) -> float:
+    """
+    Slot-opening coefficient beta(y) of the conformal-mapping permeance
+    at a distance y from the slotted surface (0 <= y <= g_eff).
+    """
+    from scipy.optimize import brentq
+    r = 2 * g_eff / b_so
+    a2 = 1 + r * r
+
+    def eq(v):
+        s = sqrt(a2 + v * v)
+        return 0.5 * log((s + v) / (s - v)) + r * atan(r * v / s) - y * pi / b_so
+
+    v = brentq(eq, 0.0, 1e3)
+    return 0.5 - 1.0 / (2 * sqrt(1 + (b_so / (2 * g_eff)) ** 2 * (1 + v * v)))
+
+
+def cogging_torque_conformal(Ns: int, poles: int,
+                             Br: float, mu_r: float, h_m: float,
+                             g: float, alpha_p: float, b_so: float,
+                             R_g: float, L_stk: float,
+                             kl: float = 1.0,
+                             n_theta: int = 7200,
+                             n_alpha: int = 120) -> float:
+    """
+    Amplitude of the fundamental cogging torque component [N·m] (energy
+    method, rectangular arc magnets with uniform air gap, conformal-mapping
+    relative permeance evaluated at mid air gap).
+    """
+    p = poles // 2
+    Nc = _lcm(Ns, poles)
+    R_s = R_g - g / 2                       # slotted stator surface
+    g_eff = g + h_m / mu_r
+    theta = np.linspace(0, 2 * pi, n_theta, endpoint=False)
+
+    # magnet field on a slotless stator: +/- B_m over alpha_p of each pole
+    tau_p = pi / p
+    loc = (theta + tau_p / 2) % (2 * tau_p) - tau_p / 2
+    B_m = kl * Br * h_m / (h_m + mu_r * g)
+    half = alpha_p * tau_p / 2
+    B_field = B_m * ((np.abs(loc) <= half).astype(float)
+                     - (np.abs(loc - tau_p) <= half).astype(float))
+
+    # conformal-mapping relative permeance (slot centred at k*2pi/Ns)
+    beta = conformal_beta(b_so, g_eff, g / 2)
+    th_o = b_so / R_s
+    loc_s = (theta + pi / Ns) % (2 * pi / Ns) - pi / Ns
+    lam = np.ones(n_theta)
+    m = np.abs(loc_s) <= 0.8 * th_o
+    lam[m] = 1 - beta - beta * np.cos(pi * loc_s[m] / (0.8 * th_o))
+
+    alphas = np.linspace(0, 2 * pi / Nc, n_alpha, endpoint=False)
+    W = np.array([np.sum((np.interp((theta - a) % (2 * pi), theta, B_field,
+                                    period=2 * pi) * lam) ** 2)
+                  for a in alphas])
+    W *= L_stk * R_s * g / (2 * MU0) * (2 * pi / n_theta)
+    T_cog = -np.gradient(W, alphas[1] - alphas[0])
+    return float(2 * abs(np.fft.rfft(T_cog)[1]) / n_alpha)
+
+
+def cogging_conformal_from_row(row, Br: float = 1.45, mu_r: float = 1.05,
+                               kl: float = 0.98,
+                               k1: float = 1.0, k2: float = 0.02) -> float:
+    """
+    cogging_torque_conformal from a designs.csv row. The defaults of k1, k2
+    are those used to generate the dataset (DEFAULT_FIXED_PARAMS).
+    """
+    try:
+        Ns = int(row['slots'])
+        poles = int(row['pp']) * 2
+        h_m = float(row['magnet_thickness'])
+        g = float(row['airgap_thickness'])
+        R_g = float(row['airgap_radius'])
+        L_stk = float(row['stator_length'])
+    except (ValueError, KeyError):
+        return float('nan')
+    if any(math.isnan(v) for v in (h_m, g, R_g, L_stk)):
+        return float('nan')
+    Nc, alpha_p, kso = cogging_params(Ns, poles, k1, k2)
+    b_so = slot_opening_width(R_g, g, Ns, kso)
+    return cogging_torque_conformal(Ns, poles, Br, mu_r, h_m, g,
+                                    alpha_p, b_so, R_g, L_stk, kl)

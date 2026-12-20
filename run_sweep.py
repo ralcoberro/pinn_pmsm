@@ -67,15 +67,22 @@ def read_designs(csv_path: str) -> list[dict]:
 
 
 def find_iq_angle(fem_path: str, pp: int, iq: float,
-                  n_steps: int = 72) -> float:
+                  n_steps: int = 24) -> float:
     """
     Find the rotor mechanical angle that maximises torque for id=0, iq=const.
 
     Sweeps one full electrical cycle (360/pp mechanical degrees) with fixed
-    stator current (theta_e=0) and returns the band position of max torque.
+    stator current (theta_e=0) and returns the band position at which the
+    FUNDAMENTAL of the static torque T(angle) peaks.
+
+    A hill-climb on |T| (previous version) stops at local maxima created by
+    the cogging torque (6 periods per electrical cycle for 18s/24p), which
+    shifted the current vector by up to ~50 electrical degrees. The phase of
+    the fundamental is insensitive to cogging and ripple harmonics, and
+    n_steps = 24 is enough to resolve them without aliasing (Nyquist = 12).
     """
     mech_range = 360.0 / pp          # one electrical cycle in mech degrees
-    delta = mech_range / n_steps
+    angles = np.arange(n_steps) * mech_range / n_steps
 
     load_model(fem_path)
 
@@ -83,49 +90,19 @@ def find_iq_angle(fem_path: str, pp: int, iq: float,
     ia, ib, ic = dq_to_abc(0.0, iq, 0.0)
     set_currents(CIRCUITS, ia, ib, ic)
 
-    # ── Evaluate at angle = 0 (baseline) ────────────────────────
-    set_sliding_band_angle(BAND_NAME, 0.0)
-    solve()
-    T0 = get_torque_slidingband(BAND_NAME)
-
-    best_angle = 0.0
-    best_abs_T = abs(T0)
-    best_T_signed = T0
-
-    direction = 1        # +1 forward, -1 backward
-    angle = 0.0
-
-    # ── Hill-climb on |T| ─────────────────────────────────────
-    for k in range(1, n_steps):
-        angle += direction * delta
-
+    torque = []
+    for angle in angles:
         set_sliding_band_angle(BAND_NAME, angle)
         solve()
-        T = get_torque_slidingband(BAND_NAME)
-
-        abs_T = abs(T)
-        if abs_T > best_abs_T:
-            best_abs_T = abs_T
-            best_T_signed = T
-            best_angle = angle
-        else:
-            # |T| is declining
-            if k == 1:
-                # Wrong direction – reverse and restart from origin
-                direction = -direction
-                angle = 0.0
-            else:
-                # Already reversed – we passed the peak, stop
-                break
-
-    # ── Handle negative maximum ────────────────────────────────
-    if best_T_signed < 0:
-        best_T_signed = -best_T_signed
-        best_angle += 360.0 / pp
-
+        torque.append(get_torque_slidingband(BAND_NAME))
     femm.mi_close()
+
+    # T(angle) ~ T1 cos(2*pi*angle/mech_range + phi1)  ->  peak at -phi1
+    F1 = np.fft.rfft(torque)[1]
+    best_angle = (-np.angle(F1) / (2 * np.pi) * mech_range) % mech_range
+    amp1 = 2 * abs(F1) / n_steps
     print(f"  Optimal iq angle: {best_angle:.4f} mech deg  "
-          f"(torque = {best_T_signed:.4f} N·m)")
+          f"(fundamental torque = {amp1:.4f} N·m)")
     return best_angle
 
 

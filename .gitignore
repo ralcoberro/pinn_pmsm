@@ -10,7 +10,14 @@ __pycache__
 # Older and auxiliary datasets, not used by the journal paper
 dataset/
 dataset_raw/
-dataset_v2/
+dataset_v2/*
+# ...except the FEA validations of the v3/GP selections (no FEMM files or images)
+!dataset_v2/new_model_test/
+dataset_v2/new_model_test/*
+!dataset_v2/new_model_test/gp*/
+!dataset_v2/new_model_test/v3*/
+dataset_v2/new_model_test/**/*.bmp
+dataset_v2/new_model_test/**/*.npy
 
 # Results: keep only results/v3, without intermediate checkpoints
 /results/*
